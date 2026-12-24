@@ -10,6 +10,8 @@ Hardware for each project is listed on page 2 of its plan. Buy one or two spare 
 
 See the [garage shop layout](garage-shop-layout.pdf) for where both go with one car parked.
 
+Also here: [painted poplar nightstands](farmhouse-nightstands-poplar/plan.pdf) and a [wide six-drawer farmhouse dresser](farmhouse-dresser-wide/plan.pdf), 60 x 20 x 34 in. `source/dresser_wide.py` in the main folder rebuilds the wide dresser.
+
 ## Files in each project folder
 
 - `plan.pdf`: cut list, cut diagrams, dimensions and assembly steps. Prints on letter paper.

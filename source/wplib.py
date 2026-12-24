@@ -26,9 +26,10 @@ def inch(v): return fr(v) + '"'
 class Part:
     key: str; solid: object; step: int; mat: str = 'lumber'
     ex: tuple = (0, 0, 0); tag: str = ''
-    mesh: tuple = None; edges: list = None
+    mesh: tuple = None; edges: list = None; box: tuple = None
     def bb(self):
-        b = self.solid.BoundingBox(); return (b.xmin, b.xmax, b.ymin, b.ymax, b.zmin, b.zmax)
+        if self.box is None: b = self.solid.BoundingBox(); self.box = (b.xmin, b.xmax, b.ymin, b.ymax, b.zmin, b.zmax)
+        return self.box
     def tess(self):
         if self.mesh is None:
             v, t = self.solid.tessellate(0.02, 0.3)
@@ -343,3 +344,47 @@ def cad(parts, stock, stem):
 
 def weight(parts):
     w = sum(p.solid.Volume()/1728*{'lumber': 31, 'ply': 35, 'paint': 35, 'osb': 40, 'birch': 42, 'pine': 28, 'cream': 28, 'stain': 28, 'poplar': 28, 'oak': 44, 'black': 44, 'oakstain': 44}.get(p.mat, 0) for p in parts); return round(w/5)*5
+
+def svg_planks(bs, first=1):
+    """Ripped boards from sheet(): 10 px per inch along the board, 15 across, so narrow strips can be read."""
+    o = ''; Y0 = 0; g = []; n = first; kx, ky = 10, 15
+    for b in bs:
+        if g and g[-1][0]['rects'] == b['rects']: g[-1][1] += 1
+        else: g.append([b, 1])
+    for b, q in g:
+        BL, BW = b['size']; lab = f'Board {n}' if q == 1 else f'Boards {n} to {n+q-1}'; n += q
+        o += f'<text x="0" y="{Y0+15}" class="bl">{lab}</text><rect x="0" y="{Y0+22}" width="{BL*kx}" height="{BW*ky}" class="ws"/>'
+        for x, y, w, h, k in b['rects']:
+            f = 11 if h < 1 else 15 if h < 3 else 17; t = f' {fr(w)} x {fr(h)}"' if w >= 12 else ''
+            o += f'<rect x="{x*kx}" y="{Y0+22+y*ky}" width="{w*kx}" height="{h*ky}" class="pt"/><text x="{(x+w/2)*kx}" y="{Y0+22+(y+h/2)*ky+f*.36}" class="pl" style="font-size:{f}px"><tspan class="pk">{k}</tspan>{t}</text>'
+        end = max(r[0]+r[2] for r in b['rects']); left = BL-end-KERF
+        if left > 9: o += f'<text x="{(end+left/2)*kx}" y="{Y0+22+BW*ky/2+5}" class="wt">offcut {fr(math.floor(left*4)/4)}"</text>'
+        Y0 += BW*ky+34
+    return f'<svg class="bd" viewBox="-2 0 964 {Y0}">{o}</svg>'
+
+class Sketch:
+    """Writes an editable Excalidraw file. Coordinates are inches with y up; each view has its own origin on the page."""
+    def __init__(self, scale=12): self.k = scale; self.el = []; self.o = (0, 0); self.g = []
+    def view(self, x, y, group): self.o = (x, y); self.g = [group]     # page position, in pixels, of the view's 0,0
+    def P(self, u, v): return self.o[0]+u*self.k, self.o[1]-v*self.k
+    def _add(self, type, x, y, w, h, **k):
+        n = len(self.el)+1
+        e = dict(id=f'el{n}', type=type, x=round(x, 2), y=round(y, 2), width=round(w, 2), height=round(h, 2), angle=0, strokeColor='#1e1e1e', backgroundColor='transparent', fillStyle='solid', strokeWidth=1,
+                 strokeStyle='solid', roughness=1, opacity=100, groupIds=list(self.g), frameId=None, index=None, roundness=None, seed=n*7919, version=1, versionNonce=n*104729, isDeleted=False, boundElements=[], updated=1, link=None, locked=False)
+        e.update(k); self.el.append(e)
+    def rect(self, u0, u1, v0, v1, fill='transparent', **k):
+        x, y = self.P(min(u0, u1), max(v0, v1)); self._add('rectangle', x, y, abs(u1-u0)*self.k, abs(v1-v0)*self.k, backgroundColor=fill, **k)
+    def line(self, pts, fill='transparent', type='line', **k):
+        q = [self.P(*p) for p in pts]; x0, y0 = q[0]; r = [[round(x-x0, 2), round(y-y0, 2)] for x, y in q]
+        xs, ys = [a[0] for a in r], [a[1] for a in r]
+        self._add(type, x0, y0, max(xs)-min(xs), max(ys)-min(ys), points=r, lastCommittedPoint=None, startBinding=None, endBinding=None, startArrowhead=k.pop('sa', None), endArrowhead=k.pop('ea', None), backgroundColor=fill, **k)
+    def text(self, u, v, t, size=20, color='#1e1e1e', align='center', **k):
+        x, y = self.P(u, v); L = t.split('\n'); w = max(map(len, L))*size*.52; h = len(L)*size*1.25
+        self._add('text', x-(w/2 if align == 'center' else 0), y-h/2, w, h, text=t, originalText=t, fontSize=size, fontFamily=2, textAlign=align, verticalAlign='top', containerId=None, lineHeight=1.25, autoResize=True, strokeColor=color, **k)
+    def dim(self, ax, a, b, at, size=18):
+        c = '#1971c2'; t = inch(abs(b-a)); m = (a+b)/2
+        self.line([(a, at), (b, at)] if ax == 'h' else [(at, a), (at, b)], type='arrow', sa='bar' if abs(b-a) < 4 else 'arrow', ea='bar' if abs(b-a) < 4 else 'arrow', strokeColor=c, roughness=0)
+        if ax == 'h': self.text(m, at+1.1, t, size, c)
+        else: self.text(at+.5, m, t, size, c, align='left')
+    def save(self, path):
+        json.dump(dict(type='excalidraw', version=2, source='woodworking plans', elements=self.el, appState=dict(viewBackgroundColor='#ffffff', gridSize=None), files={}), open(path, 'w', encoding='utf-8'), indent=1)
