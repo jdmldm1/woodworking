@@ -9,7 +9,7 @@ KERF = 0.125
 HERE = os.path.dirname(os.path.abspath(__file__))
 COL = {'lumber': '#d6a96b', 'ply': '#ecd3a2', 'metal': '#8d949b', 'saw': '#56616b', 'old': '#dcdad3',
        'osb': '#c99a5b', 'birch': '#ecd3a2', 'pine': '#e9cf9c', 'paint': '#6f9c86', 'tool': '#8a9aa8', 'label': '#e0b03a',
-       'cream': '#f0e7d3', 'stain': '#a87349', 'poplar': '#dfd3a8', 'bronze': '#51463e', 'oak': '#cf9f6b'}
+       'cream': '#f0e7d3', 'stain': '#a87349', 'poplar': '#dfd3a8', 'bronze': '#51463e', 'oak': '#cf9f6b', 'black': '#3b3b3e', 'oakstain': '#9c6338'}
 REF = ('saw', 'tool')   # stand-ins for tools you own: drawn, but not checked or exported
 
 def fr(v):
@@ -342,4 +342,4 @@ def cad(parts, stock, stem):
     return len(sc.geometry)
 
 def weight(parts):
-    w = sum(p.solid.Volume()/1728*{'lumber': 31, 'ply': 35, 'paint': 35, 'osb': 40, 'birch': 42, 'pine': 28, 'cream': 28, 'stain': 28, 'poplar': 28, 'oak': 44}.get(p.mat, 0) for p in parts); return round(w/5)*5
+    w = sum(p.solid.Volume()/1728*{'lumber': 31, 'ply': 35, 'paint': 35, 'osb': 40, 'birch': 42, 'pine': 28, 'cream': 28, 'stain': 28, 'poplar': 28, 'oak': 44, 'black': 44, 'oakstain': 44}.get(p.mat, 0) for p in parts); return round(w/5)*5
