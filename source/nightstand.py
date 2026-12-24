@@ -198,4 +198,6 @@ f'''<h2>Assembly</h2><p>Repeat each step for the second nightstand while your to
 {step(13, ['Screw the bracket to the middle of the back apron, 2 1/4" below its top edge, with the kit\'s short screws. Drill 1/8" pilots, only 1/2" deep.','Find a stud beside the bed. Fix the wall bracket into it with the #10 x 2 1/2" screw, just below the height of the first bracket. A drywall anchor will not do.','Thread the strap, pull it snug, and tug to test. Do not sit or lean on the drawer.'])}
 <p>Put heavy things on the shelf, not in the drawer. This design has not been load or tip tested on a built nightstand.</p>''']
 sections = [re.sub(r'(\d) (\d+/\d+")', r'\1&nbsp;\2', s) for s in sections]   # keep fractions on one line
+sketch_views(f'{OUT}/farmhouse-nightstand.excalidraw', 'Farmhouse Nightstand: 22 x 18 x 26 in, 3/4" red oak, painted black. Build two.', 'Strap each one to a wall stud before you use it.',
+    {'front': 'FRONT', 'side': 'SIDE'}, {'black': 'painted oak', 'bronze': 'cup pull', 'oak': 'bare oak drawer stop'}, scale=20)
 pdf(TITLE, sections, f'{OUT}/plan.pdf', tmp); print(' pdf ok', tmp)

@@ -215,8 +215,10 @@ def callouts(pts, keys, r=21, small=''):
         o += f'<circle cx="{b[0]:.0f}" cy="{b[1]:.0f}" r="{r}" fill="#fff" stroke="#1d4f7c" stroke-width="2.5"/><text x="{b[0]:.0f}" y="{b[1]+9:.0f}" class="ct" font-size="26">{k}</text>'
     return o
 
+DRAWN = {}     # every scaled view made so far, so sketch_views() can reuse it
 def drawing(tmp, name, items, view, win, dims, cap, ppi=16, fs=None):
     """Scaled orthographic view. dims: (axis 'h'|'v', a, b, position, [prefix]) in view inches; the text is measured from a and b."""
+    DRAWN[name] = (items, view, win, dims, cap)
     u0, u1, v0, v1 = win; size = (int((u1-u0)*ppi), int((v1-v0)*ppi)); path = f'{tmp}/{name}.png'
     render(path, items, view, size, ortho=win)
     X = lambda u: (u-u0)*ppi
@@ -381,10 +383,102 @@ class Sketch:
     def text(self, u, v, t, size=20, color='#1e1e1e', align='center', **k):
         x, y = self.P(u, v); L = t.split('\n'); w = max(map(len, L))*size*.52; h = len(L)*size*1.25
         self._add('text', x-(w/2 if align == 'center' else 0), y-h/2, w, h, text=t, originalText=t, fontSize=size, fontFamily=2, textAlign=align, verticalAlign='top', containerId=None, lineHeight=1.25, autoResize=True, strokeColor=color, **k)
-    def dim(self, ax, a, b, at, size=18):
-        c = '#1971c2'; t = inch(abs(b-a)); m = (a+b)/2
+    def dim(self, ax, a, b, at, size=18, pre='', left=False):
+        c = '#1971c2'; t = pre + inch(abs(b-a)); m = (a+b)/2
         self.line([(a, at), (b, at)] if ax == 'h' else [(at, a), (at, b)], type='arrow', sa='bar' if abs(b-a) < 4 else 'arrow', ea='bar' if abs(b-a) < 4 else 'arrow', strokeColor=c, roughness=0)
         if ax == 'h': self.text(m, at+1.1, t, size, c)
-        else: self.text(at+.5, m, t, size, c, align='left')
+        else: self.text(at-.5-len(t)*size*.52/self.k if left else at+.5, m, t, size, c, align='left')
     def save(self, path):
         json.dump(dict(type='excalidraw', version=2, source='woodworking plans', elements=self.el, appState=dict(viewBackgroundColor='#ffffff', gridSize=None), files={}), open(path, 'w', encoding='utf-8'), indent=1)
+
+def _outline(wire):
+    """Corner points of a wire in order; curved edges get a few extra points."""
+    from OCP.BRepTools import BRepTools_WireExplorer
+    x = BRepTools_WireExplorer(wire.wrapped); out = []
+    while x.More():
+        e = cq.Edge(x.Current()); v = cq.Vector(*cq.Vertex(x.CurrentVertex()).toTuple()); out.append(v)
+        if e.geomType() != 'LINE':
+            n = 24 if e.IsClosed() else 8; q = [e.positionAt(i/n) for i in range(n+1)]
+            if (q[0]-v).Length > (q[n]-v).Length: q.reverse()
+            out += q[1:n]
+        x.Next()
+    return [p.toTuple() for p in out]
+
+def _hull(pts):
+    pts = sorted(set((round(a, 3), round(b, 3)) for a, b in pts))
+    def half(ps):
+        h = []
+        for p in ps:
+            while len(h) > 1 and (h[-1][0]-h[-2][0])*(p[1]-h[-2][1]) - (h[-1][1]-h[-2][1])*(p[0]-h[-2][0]) <= 0: h.pop()
+            h.append(p)
+        return h[:-1]
+    return half(pts) + half(pts[::-1])
+
+def _area(q): return abs(sum(q[i-1][0]*q[i][1]-q[i][0]*q[i-1][1] for i in range(len(q))))/2
+
+def flat_view(items, view, res=6):
+    """Parts as flat polygons, back to front: [(part number, color, outline, holes)]. Faces nothing can see are left out."""
+    import numpy as np
+    to = {'front': lambda p: (p[0], p[2], -p[1]), 'side': lambda p: (p[1], p[2], p[0]), 'top': lambda p: (p[0], p[1], p[2])}[view]; F = []
+    for i, (part, col, off, _) in enumerate(items):
+        s = part.solid.translate(cq.Vector(*off)); fs = s.Faces()
+        if sum(f.Area() for f in fs if f.geomType() != 'PLANE') > .4*sum(f.Area() for f in fs):      # rounded hardware: one simple outline
+            q = [to(v.toTuple()) for v in s.tessellate(.05, .4)[0]]; h = _hull([a[:2] for a in q])
+            if _area(h) > .1: F.append((max(a[2] for a in q), i, col, h, []))
+            continue
+        for f in fs:
+            if f.geomType() != 'PLANE':
+                if part.mat == 'metal':      # wheels and rods
+                    q = [to(v.toTuple()) for v in f.tessellate(.02, .2)[0]]; h = _hull([a[:2] for a in q])
+                    if _area(h) > .3: F.append((max(a[2] for a in q), i, col, h, []))
+                continue
+            nz = to(f.normalAt().toTuple())[2]
+            if nz < .2: continue
+            q = [to(p) for p in _outline(f.outerWire())]; o = [a[:2] for a in q]; A = _area(o); per = sum(math.dist(o[j-1], o[j]) for j in range(len(o)))
+            if A < .15 or 2*A/per < (.06 if nz > .95 else .13): continue
+            holes = [h for h in ([to(p)[:2] for p in _outline(w)] for w in f.innerWires()) if _area(h) > 2]
+            F.append((max(a[2] for a in q), i, col, o, holes))
+    F.sort(key=lambda f: round(f[0], 4))
+    us, vs = [a for f in F for a, b in f[3]], [b for f in F for a, b in f[3]]; u0, v0 = min(us), min(vs)
+    own = np.full((int((max(vs)-v0)*res)+2, int((max(us)-u0)*res)+2), -1); gy, gx = np.mgrid[:own.shape[0], :own.shape[1]]; gx = u0+(gx+.37)/res; gy = v0+(gy+.41)/res
+    def inside(q):
+        m = np.zeros(own.shape, bool)
+        for (a, b), (c, d) in zip(q, q[1:]+q[:1]):
+            if b != d: m ^= ((b > gy) != (d > gy)) & (gx < (c-a)*(gy-b)/(d-b)+a)
+        return m
+    for n, f in enumerate(F):
+        m = inside(f[3])
+        for h in f[4]: m &= ~inside(h)
+        own[m] = n
+    seen = np.bincount(own[own >= 0], minlength=len(F))
+    return [f[1:] for n, f in enumerate(F) if seen[n] >= 2]
+
+SKETCH_COL = {COL['black']: '#868e96', COL['bronze']: '#343a40'}
+def sketch_views(path, title, note, names, legend, scale=12, size=20):
+    """An editable Excalidraw file of the plan's own scaled views. names: view -> heading. 'top' goes under 'front', the rest in a row."""
+    sk = Sketch(scale); x = 0; low = {}
+    for name, head in names.items():
+        items, view, (u0, u1, v0, v1), dims, cap = DRAWN[name]; under = view == 'top'
+        X = low['front'][0] if under else x; Y = low['front'][1]+80+v1*scale if under else 140+max(DRAWN[n][2][3] for n in names if DRAWN[n][1] != 'top')*scale
+        sk.view(X-u0*scale, Y, head)
+        for i, col, o, holes in flat_view(items, view):
+            sk.g = [f'{head} part {i}', head]; col = SKETCH_COL.get(col, col)
+            if holes:
+                q = list(o)
+                for h in holes:
+                    a, b = min(((a, b) for a in range(len(o)) for b in range(len(h))), key=lambda t: math.dist(o[t[0]], h[t[1]])); k = q.index(o[a])
+                    q[k+1:k+1] = h[b:]+h[:b+1]+[o[a]]
+                sk.line(q+q[:1], col, strokeColor='transparent', roughness=0)
+                for w in [o]+holes: sk.line(w+w[:1], roughness=0)
+            else: sk.line(o+o[:1], col, roughness=0)
+        sk.g = [head]
+        for d in dims: sk.dim(*d[:4], size=size, pre=d[4] if len(d) > 4 else '', left=d[0] == 'v' and d[3] < u0+.25*(u1-u0) and d[3] < 0)
+        sk.text((u0+u1)/2, v0-1.5, cap, size)
+        low[view] = (X, Y-(v0-3)*scale)
+        if not under: x += (u1-u0)*scale+60
+    y = max(b for a, b in low.values())+50; sk.view(0, y, 'notes'); s = size/scale
+    sk.text(0, 0, note, size+2, '#c92a2a', align='left'); u = 0
+    for mat, t in legend.items():
+        c = COL[mat]; sk.rect(u, u+1.5*s, -3.4*s, -1.9*s, SKETCH_COL.get(c, c)); sk.text(u+2*s, -2.65*s, t, size, align='left'); u += (4+len(t)*.55)*s
+    sk.view(0, 40, 'title'); sk.text(0, 0, title, size+14, align='left'); sk.text(0, -(size+22)/scale, 'Edit freely. The PDF plan has the exact cut list and steps; changes here do not update it.', size, '#868e96', align='left')
+    sk.save(path); print(' Excalidraw elements', len(sk.el))
