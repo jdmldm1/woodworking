@@ -6,7 +6,7 @@
 | [Rolling scrap wood rack](scrap-lumber-rack/plan.pdf) | 48 x 23 3/4 x 47 7/16 in | 1 2x4x8 | 2 birch ply 3/4" |
 | [Farmhouse nightstands in red oak, painted black, a pair](farmhouse-nightstands/plan.pdf) | 22 x 18 x 26 in each | eleven 3/4" red oak boards, 5 1/2" wide x 8 ft | one 2 x 2 ft ply 1/4" |
 | [Tall farmhouse dresser in red oak, painted black, five drawers](farmhouse-dresser/plan.pdf) | 34 x 20 x 50 in | twelve 3/4" red oak boards, 5 1/2" wide x 8 ft | 4 x 4 ft ply 3/4", 4 x 8 ft birch ply 1/2", 4 x 8 ft ply 1/4" |
-| [Farmhouse king bed in red oak, painted black, for a 76 x 80 in mattress](farmhouse-king-bed/plan.pdf) | 83 x 89 x 51 1/4 in | eighteen 3/4" red oak boards, 5 1/2" wide x 8 ft; 16 2x4x8 | 4 x 8 ft ply 1/2" |
+| [Farmhouse king bed in red oak, painted black, for a 76 x 80 in mattress](farmhouse-king-bed/plan.pdf) | 84 x 88 x 53 1/4 in | nineteen 3/4" red oak boards, 5 1/2" wide x 8 ft; 16 2x4x8 | 4 x 8 ft ply 1/2" |
 
 Hardware is listed near the front of each plan. Buy a spare 2x4 or two, since the cut diagrams leave no room for a bad board.
 
