@@ -1,0 +1,1 @@
+skips: ["B101"]  # asserts are the plans' design checks; the scripts never run with -O

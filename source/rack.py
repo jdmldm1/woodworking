@@ -54,7 +54,7 @@ STEPS = ['Screw the base to the rails', 'Fasten the spine to the shelves', 'Add 
 viewer(TITLE, P, stock, STEPS, f'{OUT}/3d-viewer.html', {'Caster': 'Swivel caster, 4" wheel, 5" tall', 'Pull handle': 'Pull handle, 6" between screws', 'Load label': 'Load label'}); print(' CAD solids', cad(P, stock, f'{OUT}/scrap-lumber-rack'))
 
 ISO = (.75, -1.15, .75); BACK = (.8, 1.1, .7); full = [(p, COL[p.mat], (0,0,0), 1) for p in P]
-import random as _r; rr = _r.Random(4); front_scr, back_scr = [], []
+import random as _r; rr = _r.Random(4); front_scr, back_scr = [], []  # nosec B311  # seeded layout search, not security
 def sc(L, x0, x1, y0, y1, z0, z1, c='#c08f58'): L.append((Part('scrap', box(x0, x1, y0, y1, z0, z1), 0), c, (0,0,0), 1))
 for i in range(4):
     x = .95+11.8125*i
@@ -66,7 +66,6 @@ for z, ln, w, t, c in ((ZB, 96, 5.5, 1.5, '#dcb27c'), (ZB+1.5, 84, 3.5, 1.5, '#c
 _, sz = render(f'{tmp}/hero.png', full+front_scr+back_scr, ISO, (2000, 1450)); hero = fig(f'{tmp}/hero.png', sz, style='max-width:6.3in;margin:0 auto')
 _, sz = render(f'{tmp}/back.png', full+back_scr, (.6, 1.2, .5), (2000, 1300)); backf = fig(f'{tmp}/back.png', sz, cap='From the back. Long boards lie on three levels and slide out through the windows.', style='max-width:5.6in;margin:0 auto')
 def stepimg(n, view=ISO):
-    m = 4 if n == 5 else n
     shown = [p for p in P if p.step <= n and not (n in (2, 3, 4) and p.step == 1)]; new = {5: (1,)}.get(n, (n,))
     _, s = render(f'{tmp}/s{n}.png', [(p, COL[p.mat] if p.step in new else COL['old'], (0,0,0), 1) for p in shown], view, (1100, 950)); return fig(f'{tmp}/s{n}.png', s, style='max-width:2.45in;margin:0 auto')
 mk, kk = [], []

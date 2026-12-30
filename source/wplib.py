@@ -1,6 +1,6 @@
 """Shared tools: CAD parts, checks, cut layouts, renders, viewer, PDF pages. Units are inches."""
-import base64, html, json, math, os, random, subprocess, tempfile
-from dataclasses import dataclass, field
+import base64, html, json, math, os, pathlib, random, subprocess  # nosec B404  # used only to run Edge for PDF printing
+from dataclasses import dataclass
 import cadquery as cq
 import vtk
 from vtk.util.numpy_support import vtk_to_numpy
@@ -85,7 +85,7 @@ def check(parts, stock, layouts1d, layouts2d):
                 assert max(gx, gy) >= KERF - 1e-6, (a, c)
     assert got == n, (got, n)
     log.append('every part appears on the cut diagrams exactly once, with room for a 1/8" kerf')
-    real = [p for p in parts if p.mat not in REF]; hit = 0
+    real = [p for p in parts if p.mat not in REF]
     for i, p in enumerate(real):
         a = p.bb(); touch = False
         for j, q in enumerate(real):
@@ -105,7 +105,7 @@ def pack1d(stock, keys, length=96, trim=0.5, tries=4000):
     cap = length - trim + KERF
     items = [(stock[k]['dim'][0] + KERF, k) for k in keys for _ in range(stock[k]['qty'])]
     lb = math.ceil(sum(i[0] for i in items) / cap - 1e-9)
-    rnd = random.Random(7); best = None
+    rnd = random.Random(7); best = None  # nosec B311  # seeded layout search, not security
     for t in range(tries):
         o = sorted(items, key=lambda i: -i[0] * (1 if t == 0 else rnd.uniform(.6, 1.4)))
         bins = []
@@ -306,10 +306,10 @@ th{text-align:left;font-weight:600;border-bottom:1.2pt solid #22201d;padding:3pt
 
 def pdf(title, sections, out, tmp):
     h = f'<!doctype html><meta charset=utf-8><title>{html.escape(title)}</title><style>{CSS.replace("TITLE", title)}</style>' + ''.join(f'<section>{s}</section>' for s in sections)
-    f = f'{tmp}/plan.html'; open(f, 'w', encoding='utf-8').write(h)
+    f = f'{tmp}/plan.html'; pathlib.Path(f).write_text(h, encoding='utf-8')
     edge = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
     if os.path.exists(out): os.remove(out)
-    subprocess.run([edge, '--headless=new', '--disable-gpu', f'--user-data-dir={tmp}/edge', '--no-pdf-header-footer', f'--print-to-pdf={os.path.abspath(out)}', 'file:///' + os.path.abspath(f).replace('\\', '/')], check=True, capture_output=True, timeout=90)
+    subprocess.run([edge, '--headless=new', '--disable-gpu', f'--user-data-dir={tmp}/edge', '--no-pdf-header-footer', f'--print-to-pdf={os.path.abspath(out)}', 'file:///' + os.path.abspath(f).replace('\\', '/')], check=True, capture_output=True, timeout=90)  # nosec B603  # fixed Edge path, argument list, local files
     assert os.path.exists(out)
 
 # ---------- viewer + CAD ----------
@@ -320,10 +320,10 @@ def viewer(title, parts, stock, steps, out, extra_names):
         d = s and s.get('fin', s['dim']); lab = f'{p.key}  {s["name"]}: {fr(d[2])} x {fr(d[1])} x {inch(d[0])}' if s else extra_names.get(p.key, p.key)
         data.append(dict(k=p.key, l=lab, m=p.mat, s=p.step, e=p.ex, v=[round(c, 3) for q in v for c in q], t=[i for a in t for i in a],
                          g=[round(c, 3) for e in p.edges for a, b in zip(e, e[1:]) for c in (*a, *b)]))
-    tpl = open(f'{HERE}/viewer_template.html', encoding='utf-8').read()
-    js = open(f'{HERE}/vendor/three.min.js', encoding='utf-8').read() + '\n' + open(f'{HERE}/vendor/OrbitControls.js', encoding='utf-8').read()
+    tpl = pathlib.Path(f'{HERE}/viewer_template.html').read_text(encoding='utf-8')
+    js = pathlib.Path(f'{HERE}/vendor/three.min.js').read_text(encoding='utf-8') + '\n' + pathlib.Path(f'{HERE}/vendor/OrbitControls.js').read_text(encoding='utf-8')
     tpl = tpl.replace('/*TITLE*/', html.escape(title)).replace('/*DATA*/', json.dumps(dict(parts=data, steps=steps, col=COL)).replace('</', '<\\/')).replace('/*THREE*/', js)
-    open(out, 'w', encoding='utf-8').write(tpl)
+    pathlib.Path(out).write_text(tpl, encoding='utf-8')
 
 def cad(parts, stock, stem):
     import trimesh, numpy as np
@@ -340,7 +340,7 @@ def cad(parts, stock, stem):
     d = trimesh.exchange.dae.export_collada([g.copy() for g in sc.geometry.values()])
     d = d.replace(b'<up_axis>Y_UP</up_axis>', b'<unit name="inch" meter="0.0254"/><up_axis>Z_UP</up_axis>')
     for i, nm in enumerate(sc.geometry): d = d.replace(f'id="node{i}" name="node{i}"'.encode(), f'id="node{i}" name="{nm}"'.encode())
-    open(stem + '.dae', 'wb').write(d)
+    pathlib.Path(stem + '.dae').write_bytes(d)
     wood = cq.Compound.makeCompound([p.solid for p in parts if p.mat not in REF]); cq.exporters.export(cq.Workplane(obj=wood), stem + '.stl')
     return len(sc.geometry)
 
@@ -389,7 +389,7 @@ class Sketch:
         if ax == 'h': self.text(m, at+1.1, t, size, c)
         else: self.text(at-.5-len(t)*size*.52/self.k if left else at+.5, m, t, size, c, align='left')
     def save(self, path):
-        json.dump(dict(type='excalidraw', version=2, source='woodworking plans', elements=self.el, appState=dict(viewBackgroundColor='#ffffff', gridSize=None), files={}), open(path, 'w', encoding='utf-8'), indent=1)
+        pathlib.Path(path).write_text(json.dumps(dict(type='excalidraw', version=2, source='woodworking plans', elements=self.el, appState=dict(viewBackgroundColor='#ffffff', gridSize=None), files={}), indent=1), encoding='utf-8')
 
 def _outline(wire):
     """Corner points of a wire in order; curved edges get a few extra points."""

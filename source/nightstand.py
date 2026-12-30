@@ -99,7 +99,7 @@ def svg_planks(bs):   # 10 px per inch along the board, 15 across, so narrow str
         else: g.append([b, 1])
     n = 1; kx, ky = 10, 15
     for b, q in g:
-        half = any(r[4] in 'NPS' for r in b['rects']); lab = (f'Board {n}' if q == 1 else f'Boards {n} to {n+q-1}'); n += q
+        lab = (f'Board {n}' if q == 1 else f'Boards {n} to {n+q-1}'); n += q
         o += f'<text x="0" y="{Y0+15}" class="bl">{lab}</text><rect x="0" y="{Y0+22}" width="{BL*kx}" height="{BW*ky}" class="ws"/>'
         for x, y, w, h, k in b['rects']:
             f = 11 if h < 1 else 15 if h < 3 else 17; t = f' <tspan>{fr(w)}</tspan>' if w >= 12 else ''

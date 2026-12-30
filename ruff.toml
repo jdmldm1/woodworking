@@ -1,0 +1,7 @@
+line-length = 240
+extend-exclude = ["archive"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "B", "SIM115"]
+# compact one-line CAD style with star imports from wplib; lambdas are called in the loop iteration that defines them
+ignore = ["E401", "E402", "E701", "E702", "E731", "E741", "F403", "F405", "B007", "B023", "B905"]

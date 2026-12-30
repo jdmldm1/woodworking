@@ -51,7 +51,7 @@ f'<b>Car:</b> stop with the rear {ft(CAR[1])} from the garage door. Fix a wheel 
 f'<b>Cabinets:</b> every door opens fully, with {ft(GD)} to spare at the car.',
 f'<b>Fridge:</b> {ft(GF)} is left between it and the car. That is enough to edge past to the house door, but the fridge opens only part way until the car is out.',
 '<b>Long boards:</b> only about 6 ft fits on each side of the blade. See the next page before you plan cuts in 8 ft lumber.',
-f'<b>Rack:</b> on the left wall, with room for 8 ft boards to stick out both ends (red).'])}'''
+'<b>Rack:</b> on the left wall, with room for 8 ft boards to stick out both ends (red).'])}'''
 s2 = f'''<h2>Working between the wall and the fridge</h2>{ul([
 '<b>Long boards are limited.</b> The blade has 6 ft to the left wall and about 6 ft 2 in to the fridge. No piece can stick out past the blade more than that.',
 '<b>What that means for 8 ft boards:</b> you can cut them near the middle, from about 2 to 6 ft from either end. You cannot trim an end or cut a short piece off a full 8 ft board at this saw.',
